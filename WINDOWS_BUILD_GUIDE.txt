@@ -1,0 +1,222 @@
+NEURAL LINK - WINDOWS EXECUTABLE BUILD GUIDE
+==============================================
+
+This guide helps you build a standalone executable (.exe) from the Flutter source code.
+
+QUICK START (5 minutes)
+======================
+
+1. Open Command Prompt or PowerShell in the project folder
+
+2. Clean and build:
+   flutter clean
+   flutter pub get
+   flutter pub run build_runner build --delete-conflicting-outputs
+   flutter build windows --release
+
+3. Executable created at:
+   build\windows\x64\runner\Release\personal_developer.exe
+
+4. Run it:
+   .\build\windows\x64\runner\Release\personal_developer.exe
+
+WINDOWS DEFENDER ISSUE (MSB8066 Error)
+======================================
+
+If you see: "error MSB8066: Custom build failed with code 1"
+
+This is Windows Defender blocking the CMAKE build process.
+
+SOLUTION 1: Add to Antivirus Exclusions (RECOMMENDED)
+=====================================================
+1. Open Windows Security (search "Windows Security")
+2. Click: Virus & threat protection
+3. Click: Manage settings
+4. Scroll to: Exclusions → Add exclusions
+5. Click: Add a folder
+6. Select: C:\Users\<YourUsername>\Documents\Github\personal-developer
+7. Confirm - may need to restart Windows
+8. Retry build: flutter build windows --release
+
+SOLUTION 2: Disable Antivirus Temporarily
+==========================================
+1. Open Windows Security
+2. Click: Virus & threat protection
+3. Click: Manage settings
+4. Toggle OFF: "Real-time protection"
+5. Run build command
+6. Toggle ON: "Real-time protection" (important!)
+
+SOLUTION 3: Use Development Mode (No Build Needed)
+===================================================
+Instead of building an executable, just run:
+
+flutter run -d windows
+
+This runs directly from Flutter (requires Flutter to be installed).
+Great for development and personal daily use.
+
+BUILD STEPS EXPLAINED
+====================
+
+Step 1: flutter clean
+- Removes all previous build artifacts
+- Ensures clean build
+
+Step 2: flutter pub get  
+- Downloads all dependencies
+
+Step 3: flutter pub run build_runner build --delete-conflicting-outputs
+- Generates JSON serialization code (.g.dart files)
+- Creates type-safe model serialization
+
+Step 4: flutter build windows --release
+- Compiles Dart to native Windows code
+- Uses Visual Studio Build Tools
+- Creates optimized release executable
+
+Typical build time: 2-5 minutes (first time), 30s-1m (subsequent)
+Executable size: ~300MB (includes Flutter runtime and all dependencies)
+
+EXECUTABLE LOCATION
+===================
+
+After successful build:
+build/windows/x64/runner/Release/personal_developer.exe
+
+Size: ~300MB
+Can run on: Windows 10 (21H2+) and Windows 11
+No installation needed - standalone portable executable
+
+RUNNING THE EXECUTABLE
+======================
+
+Option 1: Direct click
+- Navigate to build\windows\x64\runner\Release\
+- Double-click: personal_developer.exe
+
+Option 2: Command line
+C:\Users\<You>\Documents\Github\personal-developer\build\windows\x64\runner\Release\personal_developer.exe
+
+Option 3: Create shortcut
+- Right-click: personal_developer.exe
+- Send to → Desktop (create shortcut)
+- Move to Desktop for easy access
+
+OPTIONAL: AUTO-LAUNCH ON WINDOWS STARTUP
+=========================================
+
+After building and running the app:
+
+In App Settings Screen:
+- Toggle: "Windows Auto-Launch"  
+- This adds registry entry to launch on boot
+
+Creates registry key:
+HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run
+Name: NeuralLink
+Value: <path-to-exe>
+
+TROUBLESHOOTING
+===============
+
+Build fails with "Visual Studio not found"
+- Install Visual Studio Build Tools 2019 or later
+- Download: https://visualstudio.microsoft.com/downloads/
+- Select: "Desktop development with C++"
+
+Build times out or hangs
+- Check: flutter doctor -v
+- Try clean build: flutter clean && flutter pub get
+- Close other applications using disk I/O
+- Disable antivirus briefly during build
+
+Executable won't start
+- Check: Windows 10 (21H2+) or Windows 11
+- Verify: Visual C++ Redistributable installed
+- Try: Run as Administrator
+- Check: No antivirus blocking execution
+
+"flutter: command not found"
+- Install Flutter: https://flutter.dev/docs/get-started/install
+- Add Flutter to PATH environment variable
+- Restart terminal/Command Prompt
+
+DISTRIBUTING THE EXECUTABLE
+============================
+
+For personal use:
+- Share the .exe file
+- Recipient just double-clicks to run
+- No installation needed
+
+For enterprise/formal distribution:
+- Create MSIX installer:
+  flutter pub global activate msix
+  msix create
+  
+- Package users can download and install via Windows
+
+ADVANCED: CREATE WINDOWS INSTALLER
+==================================
+
+For distribution as professional installer:
+
+1. Install msix tool:
+   flutter pub global activate msix
+
+2. Create MSIX package:
+   msix create \
+     --display-name="Neural Link" \
+     --publisher-display-name="Personal Developer"
+
+3. Output: build/windows/x64/runner/Release/personal_developer.msix
+
+4. Users download .msix and install (requires Windows 11 or Microsoft Store)
+
+PERFORMANCE NOTES
+=================
+
+Startup time: 2-3 seconds
+Memory usage: ~150MB idle, ~250MB during API calls  
+Database: SQLite stored in %APPDATA%/..\Local/personal_developer/
+API Key: Encrypted in secure storage
+
+DATABASE LOCATION
+=================
+
+Windows stores app data in:
+C:\Users\<YourUsername>\AppData\Local\personal_developer\personal_developer.db
+
+To reset database:
+1. Close app
+2. Delete the .db file
+3. Reopen app (will reinitialize)
+
+NEXT STEPS
+==========
+
+1. Build the executable successfully
+2. Test the app thoroughly
+3. If happy, share the .exe file or create MSIX installer
+4. For daily use, consider adding Windows auto-launch in Settings
+5. Keep backup of your blueprint and neural node progress
+
+SUPPORT
+=======
+
+For flutter/build issues:
+1. Check Flutter installation: flutter doctor -v
+2. Update Flutter: flutter upgrade
+3. Check Flutter docs: https://flutter.dev/docs
+4. Clean everything: flutter clean && flutter pub get
+
+For app issues:
+1. Check internet connection for Gemini API
+2. Verify Gemini API key is valid at ai.google.dev
+3. Check database isn't corrupted (delete .db file to reset)
+4. Review README.md for troubleshooting
+
+Last Updated: April 8, 2026
+Flutter Version: 3.41.6
+Dart Version: 3.11.4

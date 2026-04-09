@@ -1,0 +1,133 @@
+# QUICK REFERENCE - NEURAL LINK
+
+## Build Executable (Windows)
+
+```bash
+flutter build windows --release
+# Output: build/windows/x64/runner/Release/personal_developer.exe
+```
+
+## If Build Fails (MSB8066 Error)
+
+Windows Defender blocking CMake. **Solution:**
+
+```powershell
+# Run as Administrator:
+Add-MpPreference -ExclusionPath "C:\Users\$env:USERNAME\Documents\Github\personal-developer"
+
+# Then retry build:
+flutter build windows --release
+```
+
+## Development Mode (No Build Needed)
+
+```bash
+flutter run -d windows
+# Hot reload: press 'r' in console
+# Hot restart: press 'R' in console
+```
+
+## First-Time App Setup
+
+1. Get Gemini API key: https://ai.google.dev
+2. Launch app
+3. Enter API key on Auth Setup screen
+4. Define 2-3 goals on Blueprint Setup screen
+5. Click "INITIALIZE DAILY OPS"
+6. Start using dashboard
+
+## Daily Usage
+
+```
+View Dashboard → Complete/skip tasks → Open SYNC → Chat with Gemini
+→ Neural nodes update → View progress in Stats
+```
+
+## File Locations
+
+**Executable** (after build):
+```
+build/windows/x64/runner/Release/personal_developer.exe
+```
+
+**App Data** (during runtime):
+```
+%APPDATA%\..\Local\personal_developer\personal_developer.db
+```
+
+## Key Files Reference
+
+| File | Purpose |
+|------|---------|
+| `README.md` | Features & setup guide |
+| `BUILD_GUIDE.md` | Detailed build instructions |
+| `WINDOWS_BUILD_GUIDE.txt` | Windows-specific help |
+| `PROJECT_STATUS.md` | Project summary |
+| `pubspec.yaml` | Dependencies configuration |
+
+## Code Structure
+
+- **lib/models/** - Data models (Goal, Task, NeuralNode, etc)
+- **lib/services/** - Database, Gemini API, secure storage
+- **lib/providers/** - Riverpod state management
+- **lib/screens/** - 7 UI screens (splash, auth, dashboard, sync, stats)
+- **lib/widgets/** - Custom components (typewriter, glitch, cards)
+- **lib/utils/** - Themes, constants, helpers
+
+## Build Time
+
+- First build: 3-5 minutes (downloads everything)
+- Subsequent: 30 seconds - 1 minute
+- Executable size: ~300MB
+
+## System Requirements
+
+**Build**: Windows 10/11 with Flutter SDK installed
+**Run**: Windows 10 (21H2+) or Windows 11, no install needed
+
+## Flutter Commands Cheat Sheet
+
+```bash
+# Setup
+flutter pub get                                      # Install dependencies
+flutter pub run build_runner build --delete-conflicting-outputs  # Generate code
+
+# Development
+flutter run -d windows                               # Run app
+flutter run -d windows --debug                       # Debug mode
+flutter run -d windows --release --verbose           # Release with verbose output
+flutter clean                                        # Remove build files
+
+# Build
+flutter build windows --debug                        # Debug executable
+flutter build windows --release                      # Release executable
+
+# Analysis
+flutter analyze                                      # Code analysis
+flutter format lib/                                  # Format code
+flutter test                                         # Run tests
+
+# Diagnostics
+flutter doctor -v                                    # Check environment
+flutter pub outdated                                 # Check for dependency updates
+```
+
+## Troubleshooting Checklist
+
+- [ ] Gemini API key valid? Check at https://ai.google.dev
+- [ ] Windows Defender exclusion added? (if build fails)
+- [ ] Flutter installed? Run `flutter doctor -v`
+- [ ] Database corrupted? Delete `.db` file and reinit
+- [ ] Network connection? Needed for Gemini API calls
+
+## Contact/Support
+
+For issues:
+1. Check README.md troubleshooting section
+2. Run `flutter doctor -v` to diagnose environment
+3. Review build logs in project root
+4. Check Gemini API status at https://ai.google.dev
+
+---
+
+**v1.0.0** | April 8, 2026 | Flutter 3.41.6 | Dart 3.11.4
