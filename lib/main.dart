@@ -13,6 +13,8 @@ import 'screens/settings_screen.dart';
 import 'screens/goals_screen.dart';
 
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+
   // Initialize sqflite for desktop platforms
   sqfliteFfiInit();
   databaseFactory = databaseFactoryFfi;

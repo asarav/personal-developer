@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'dart:developer' as developer;
 import '../models/daily_task.dart';
 import '../models/neural_node.dart';
 import '../models/sync_session.dart';
@@ -31,11 +32,37 @@ final processSyncMessageUseCaseProvider = FutureProvider.family<
   );
 });
 
-// Use case: Generate capability summary
+// Use case: Generate capability summary with retry logic
 final generateCapabilitySummaryUseCaseProvider = FutureProvider.family<
     String,
     ({List<NeuralNode> nodes, String blueprint})>((ref, params) async {
   final gemini = await ref.watch(geminiServiceProvider.future);
 
-  return gemini.generateCapabilitySummary(params.nodes, params.blueprint);
+  // Retry logic for transient failures
+  int retries = 0;
+  const maxRetries = 2;
+  const initialDelay = Duration(milliseconds: 500);
+  
+  while (retries < maxRetries) {
+    try {
+      final result = await gemini.generateCapabilitySummary(params.nodes, params.blueprint);
+      return result;
+    } catch (e) {
+      final errMsg = e.toString();
+      final isTransient = errMsg.contains('503') || errMsg.contains('overloaded') || errMsg.contains('high demand');
+      
+      if (!isTransient || retries >= maxRetries - 1) {
+        // Non-transient error or max retries reached
+        rethrow;
+      }
+      
+      retries++;
+      // Exponential backoff: 500ms, then 1s
+      final delayMs = initialDelay.inMilliseconds * (retries * retries);
+      developer.log('Capability analysis failed ($errMsg), retrying in ${delayMs}ms...', name: 'GeminiProvider');
+      await Future.delayed(Duration(milliseconds: delayMs));
+    }
+  }
+  
+  throw Exception('Capability analysis failed after retries');
 });

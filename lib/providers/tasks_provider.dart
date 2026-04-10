@@ -6,14 +6,29 @@ import '../services/database_service.dart';
 import '../utils/helpers.dart';
 import 'service_providers.dart';
 import 'blueprint_provider.dart';
+import 'neural_nodes_provider.dart';
 
 // Today's tasks provider
 final todayTasksProvider = StateNotifierProvider<TodayTasksNotifier, AsyncValue<List<DailyTask>>>((ref) {
   final dbFuture = ref.watch(databaseProvider.future);
   // Rebuild when blueprint changes (ensures new daily ops are loaded)
   ref.watch(blueprintProvider);
-  return TodayTasksNotifier(dbFuture);
+  return TodayTasksNotifier(dbFuture, ref);
 });
+
+// Selected date for task browsing
+final selectedTaskDateProvider = StateProvider<DateTime>((ref) {
+  final now = DateTime.now();
+  return DateTime(now.year, now.month, now.day);
+});
+
+// Daily tasks provider for a specific date
+final dailyTasksByDateProvider = StateNotifierProvider.family<DailyTasksNotifier, AsyncValue<List<DailyTask>>, DateTime>(
+  (ref, date) {
+    final dbFuture = ref.watch(databaseProvider.future);
+    return DailyTasksNotifier(dbFuture, date, ref);
+  },
+);
 
 // Tasks by goal provider
 final tasksByGoalProvider =
@@ -26,8 +41,9 @@ final tasksByGoalProvider =
 
 class TodayTasksNotifier extends StateNotifier<AsyncValue<List<DailyTask>>> {
   final Future<DatabaseService> dbFuture;
+  final Ref ref;
 
-  TodayTasksNotifier(this.dbFuture) : super(const AsyncValue.loading()) {
+  TodayTasksNotifier(this.dbFuture, this.ref) : super(const AsyncValue.loading()) {
     _loadTodaysTasks();
   }
 
@@ -42,7 +58,7 @@ class TodayTasksNotifier extends StateNotifier<AsyncValue<List<DailyTask>>> {
   }
 
   Future<void> addTask(String goalId, String taskText,
-      {int priority = 3, String? linkedNodeName}) async {
+      {int priority = 3, String? linkedNodeName, DateTime? targetDate}) async {
     try {
       final db = await dbFuture;
       final task = DailyTask(
@@ -53,6 +69,7 @@ class TodayTasksNotifier extends StateNotifier<AsyncValue<List<DailyTask>>> {
         linkedNodeName: linkedNodeName,
         createdAt: DateTime.now(),
         aiGenerated: false,
+        targetDate: targetDate,
       );
       await db.saveTask(task);
       await _loadTodaysTasks();
@@ -69,6 +86,11 @@ class TodayTasksNotifier extends StateNotifier<AsyncValue<List<DailyTask>>> {
       );
       final task = tasksData.firstWhereOrNull((t) => t.id == taskId);
       if (task != null) {
+        final xpGain = _calculateXpForTask(task);
+        if (task.linkedNodeName != null && task.linkedNodeName!.isNotEmpty) {
+          await ref.read(neuralNodesProvider.notifier).addXpToNode(task.linkedNodeName!, xpGain);
+        }
+
         final updated = task.copyWith(
           status: TaskStatus.completed,
           completedAt: DateTime.now(),
@@ -116,6 +138,25 @@ class TodayTasksNotifier extends StateNotifier<AsyncValue<List<DailyTask>>> {
       orElse: () => <DailyTask>[],
     );
     return tasksData.where((t) => t.status == TaskStatus.completed).length;
+  }
+
+  int _calculateXpForTask(DailyTask task) {
+    final baseXp = 12 + (task.priority * 4);
+    final node = ref.read(neuralNodesProvider).maybeWhen(
+      data: (nodes) => nodes.firstWhereOrNull((n) => n.name == task.linkedNodeName),
+      orElse: () => null,
+    );
+
+    if (node == null) {
+      return baseXp.clamp(8, 60);
+    }
+
+    final progress = (node.progressPercent / 100).clamp(0.0, 1.0);
+    final levelFactor = (20.0 / (node.level + 10)).clamp(0.7, 1.2);
+    final progressFactor = (1.1 - progress).clamp(0.5, 1.2);
+    final difficultyFactor = (1.0 + (task.priority - 3) * 0.12).clamp(0.8, 1.4);
+    final xp = (baseXp * levelFactor * progressFactor * difficultyFactor).round();
+    return xp.clamp(8, 65);
   }
 
   Future<void> regenerateTodaysTasks(WidgetRef ref) async {
@@ -194,12 +235,13 @@ class TodayTasksNotifier extends StateNotifier<AsyncValue<List<DailyTask>>> {
       final tasksToAdd = operations.take(maxTasks);
       
       for (final op in tasksToAdd) {
-        final taskWithGoal = op.copyWith(goalId: goals.first.id);
+        final taskWithGoal = op.copyWith(goalId: goals.first.id, targetDate: targetDate);
         await addTask(
           goals.first.id,
           taskWithGoal.taskText,
           priority: taskWithGoal.priority,
           linkedNodeName: taskWithGoal.linkedNodeName,
+          targetDate: taskWithGoal.targetDate,
         );
       }
 
@@ -230,5 +272,88 @@ class TasksByGoalNotifier extends StateNotifier<AsyncValue<List<DailyTask>>> {
 
   Future<void> refresh() async {
     await _loadTasks();
+  }
+}
+
+class DailyTasksNotifier extends StateNotifier<AsyncValue<List<DailyTask>>> {
+  final Future<DatabaseService> dbFuture;
+  final DateTime date;
+  final Ref ref;
+
+  DailyTasksNotifier(this.dbFuture, this.date, this.ref) : super(const AsyncValue.loading()) {
+    _loadTasksForDate();
+  }
+
+  Future<void> _loadTasksForDate() async {
+    try {
+      final db = await dbFuture;
+      final tasks = await db.getTasksForDate(date);
+      state = AsyncValue.data(tasks);
+    } catch (e, st) {
+      state = AsyncValue.error(e, st);
+    }
+  }
+
+  Future<void> completeTask(String taskId) async {
+    try {
+      final tasksData = state.maybeWhen(
+        data: (t) => t,
+        orElse: () => <DailyTask>[],
+      );
+      final task = tasksData.firstWhereOrNull((t) => t.id == taskId);
+      if (task != null) {
+        final xpGain = _calculateXpForTask(task);
+        if (task.linkedNodeName != null && task.linkedNodeName!.isNotEmpty) {
+          await ref.read(neuralNodesProvider.notifier).addXpToNode(task.linkedNodeName!, xpGain);
+        }
+
+        final updated = task.copyWith(
+          status: TaskStatus.completed,
+          completedAt: DateTime.now(),
+        );
+        final db = await dbFuture;
+        await db.saveTask(updated);
+        await _loadTasksForDate();
+      }
+    } catch (e, st) {
+      state = AsyncValue.error(e, st);
+    }
+  }
+
+  Future<void> skipTask(String taskId) async {
+    try {
+      final tasksData = state.maybeWhen(
+        data: (t) => t,
+        orElse: () => <DailyTask>[],
+      );
+      final task = tasksData.firstWhereOrNull((t) => t.id == taskId);
+      if (task != null) {
+        final updated = task.copyWith(status: TaskStatus.skipped);
+        final db = await dbFuture;
+        await db.saveTask(updated);
+        await _loadTasksForDate();
+      }
+    } catch (e, st) {
+      state = AsyncValue.error(e, st);
+    }
+  }
+
+  int _calculateXpForTask(DailyTask task) {
+    final baseXp = 12 + (task.priority * 4);
+    final node = ref.read(neuralNodesProvider).maybeWhen(
+      data: (nodes) => nodes.firstWhereOrNull((n) => n.name == task.linkedNodeName),
+      orElse: () => null,
+    );
+
+    if (node == null) {
+      return baseXp.clamp(8, 60);
+    }
+
+    final progress = (node.progressPercent / 100).clamp(0.0, 1.0);
+    final levelFactor = (20.0 / (node.level + 10)).clamp(0.7, 1.2);
+    final progressFactor = (1.1 - progress).clamp(0.5, 1.2);
+    final difficultyFactor = (1.0 + (task.priority - 3) * 0.12).clamp(0.8, 1.4);
+    final xp = (baseXp * levelFactor * progressFactor * difficultyFactor).round();
+    return xp.clamp(8, 65);
   }
 }

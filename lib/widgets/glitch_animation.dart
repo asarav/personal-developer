@@ -71,7 +71,7 @@ class _GlitchAnimationState extends State<GlitchAnimation>
             child: Stack(
               children: [
                 // Original child
-                if (child != null) child,
+                child ?? const SizedBox.shrink(),
                 // Red glitch layer
                 if (_controller.isAnimating && child != null)
                   Opacity(

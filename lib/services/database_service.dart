@@ -11,7 +11,7 @@ class DatabaseService {
   static final DatabaseService _instance = DatabaseService._internal();
   static late sqflite.Database _db;
   static const String _dbName = 'personal_dev.db';
-  static const int _dbVersion = 1;
+  static const int _dbVersion = 2;
 
   DatabaseService._internal();
 
@@ -67,6 +67,8 @@ class DatabaseService {
         ai_generated INTEGER DEFAULT 1,
         priority INTEGER DEFAULT 3,
         linked_node_name TEXT,
+        estimated_minutes REAL DEFAULT 30.0,
+        target_date TEXT,
         FOREIGN KEY (goal_id) REFERENCES goals(id)
       )
     ''');
@@ -103,7 +105,9 @@ class DatabaseService {
   }
 
   Future<void> _upgradeTables(sqflite.Database db, int oldVersion, int newVersion) async {
-    // Handle schema migrations here
+    if (oldVersion < 2) {
+      await db.execute('ALTER TABLE daily_tasks ADD COLUMN target_date TEXT;');
+    }
   }
 
   // User Profile operations
@@ -166,13 +170,28 @@ class DatabaseService {
   // Daily Task operations
   Future<List<DailyTask>> getTodaysTasks() async {
     final now = DateTime.now();
-    final startOfDay = DateTime(now.year, now.month, now.day);
+    return getTasksForDate(now);
+  }
+
+  Future<List<DailyTask>> getTasksForDate(DateTime date) async {
+    final startOfDay = DateTime(date.year, date.month, date.day);
+    final endOfDay = startOfDay.add(const Duration(days: 1));
+
     final maps = await _db.query(
       'daily_tasks',
-      where: 'created_at >= ?',
-      whereArgs: [startOfDay.toIso8601String()],
+      where: '''
+        (target_date IS NOT NULL AND target_date >= ? AND target_date < ?)
+        OR (target_date IS NULL AND created_at >= ? AND created_at < ?)
+      ''',
+      whereArgs: [
+        startOfDay.toIso8601String(),
+        endOfDay.toIso8601String(),
+        startOfDay.toIso8601String(),
+        endOfDay.toIso8601String(),
+      ],
       orderBy: 'priority DESC, created_at ASC',
     );
+
     return maps.map((m) => DailyTask.fromJson({
       'id': m['id'],
       'goalId': m['goal_id'],
@@ -183,20 +202,35 @@ class DatabaseService {
       'aiGenerated': (m['ai_generated'] as int?) == 1,
       'priority': m['priority'],
       'linkedNodeName': m['linked_node_name'],
+      'estimatedMinutes': (m['estimated_minutes'] as num?)?.toDouble() ?? 30.0,
+      'targetDate': m['target_date'],
     })).toList();
+  }
+
+  Future<bool> hasAiGeneratedTasksForDate(DateTime date) async {
+    final startOfDay = DateTime(date.year, date.month, date.day);
+    final endOfDay = startOfDay.add(const Duration(days: 1));
+
+    final maps = await _db.query(
+      'daily_tasks',
+      where: '''
+        (target_date IS NOT NULL AND target_date >= ? AND target_date < ?)
+        OR (target_date IS NULL AND created_at >= ? AND created_at < ?)
+      ''',
+      whereArgs: [
+        startOfDay.toIso8601String(),
+        endOfDay.toIso8601String(),
+        startOfDay.toIso8601String(),
+        endOfDay.toIso8601String(),
+      ],
+      limit: 1,
+    );
+    return maps.isNotEmpty;
   }
 
   /// Check if AI-generated tasks already exist for today
   Future<bool> hasAiGeneratedTasksForToday() async {
-    final now = DateTime.now();
-    final startOfDay = DateTime(now.year, now.month, now.day);
-    final maps = await _db.query(
-      'daily_tasks',
-      where: 'created_at >= ? AND ai_generated = 1',
-      whereArgs: [startOfDay.toIso8601String()],
-      limit: 1,
-    );
-    return maps.isNotEmpty;
+    return hasAiGeneratedTasksForDate(DateTime.now());
   }
 
   Future<List<DailyTask>> getTasksByGoal(String goalId) async {
@@ -216,6 +250,8 @@ class DatabaseService {
       'aiGenerated': (m['ai_generated'] as int?) == 1,
       'priority': m['priority'],
       'linkedNodeName': m['linked_node_name'],
+      'estimatedMinutes': (m['estimated_minutes'] as num?)?.toDouble() ?? 30.0,
+      'targetDate': m['target_date'],
     })).toList();
   }
 
@@ -232,6 +268,8 @@ class DatabaseService {
         'ai_generated': task.aiGenerated ? 1 : 0,
         'priority': task.priority,
         'linked_node_name': task.linkedNodeName,
+        'estimated_minutes': task.estimatedMinutes,
+        'target_date': task.targetDate?.toIso8601String(),
       },
       conflictAlgorithm: sqflite.ConflictAlgorithm.replace,
     );

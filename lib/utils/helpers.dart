@@ -1,7 +1,12 @@
+import 'package:flutter/services.dart';
 import 'package:uuid/uuid.dart';
 
 String generateId() {
   return const Uuid().v4();
+}
+
+void playUiSound([SystemSoundType type = SystemSoundType.click]) {
+  SystemSound.play(type);
 }
 
 String formatDuration(Duration duration) {

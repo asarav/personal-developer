@@ -46,7 +46,8 @@ class StatsScreen extends ConsumerWidget {
               orElse: () => '',
             );
 
-            final capabilitySummaryAsync = blueprint.isNotEmpty
+            // Only trigger capability summary if blueprint is loaded and not empty
+            final capabilitySummaryAsync = (blueprint.isNotEmpty && blueprintAsync.maybeWhen(data: (_) => true, orElse: () => false))
                 ? ref.watch(generateCapabilitySummaryUseCaseProvider((
                     nodes: nodes,
                     blueprint: blueprint,
@@ -101,14 +102,50 @@ class StatsScreen extends ConsumerWidget {
                                 ),
                               ),
                             ),
-                            error: (err, st) => Text(
-                              'Analysis unavailable: $err',
-                              style: const TextStyle(
-                                color: Color(0xFFFF0000),
-                                fontSize: 12,
-                                fontFamily: 'JetBrainsMono',
-                              ),
-                            ),
+                            error: (err, st) {
+                              final errMsg = err.toString();
+                              if (errMsg.contains('503') || errMsg.contains('overloaded') || errMsg.contains('high demand')) {
+                                return Container(
+                                  padding: const EdgeInsets.all(12.0),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF331100),
+                                    border: Border.all(color: AppColors.accentOrange),
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      const Text(
+                                        'API temporarily overloaded',
+                                        style: TextStyle(
+                                          color: AppColors.accentOrange,
+                                          fontSize: 12,
+                                          fontFamily: 'JetBrainsMono',
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 6),
+                                      const Text(
+                                        "Google's AI model is experiencing high demand. Try again in a moment.",
+                                        style: TextStyle(
+                                          color: AppColors.textMuted,
+                                          fontSize: 11,
+                                          fontFamily: 'JetBrainsMono',
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              }
+                              return Text(
+                                'Analysis unavailable: $err',
+                                style: const TextStyle(
+                                  color: Color(0xFFFF0000),
+                                  fontSize: 12,
+                                  fontFamily: 'JetBrainsMono',
+                                ),
+                              );
+                            },
                           ),
                         ],
                       ),

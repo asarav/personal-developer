@@ -60,58 +60,61 @@ class _MessageBubbleState extends State<MessageBubble>
             mainAxisAlignment:
                 widget.isUser ? MainAxisAlignment.end : MainAxisAlignment.start,
             children: [
-              Container(
-                constraints: BoxConstraints(
-                  maxWidth: MediaQuery.of(context).size.width * 0.75,
-                ),
-                decoration: BoxDecoration(
-                  color: widget.isUser ? AppColors.darkBlue : Colors.transparent,
-                  border: Border.all(
-                    color: widget.isUser ? AppColors.inceptionBlue : AppColors.terminalGreen,
-                    width: 1.5,
+              Flexible(
+                child: Container(
+                  constraints: BoxConstraints(
+                    maxWidth: MediaQuery.of(context).size.width * 0.8,
                   ),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-                padding: const EdgeInsets.all(12.0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Prefix for AI messages
-                    if (!widget.isUser)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 8.0),
+                  decoration: BoxDecoration(
+                    color: widget.isUser ? AppColors.darkBlue : Colors.transparent,
+                    border: Border.all(
+                      color: widget.isUser ? AppColors.inceptionBlue : AppColors.terminalGreen,
+                      width: 1.5,
+                    ),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                  padding: const EdgeInsets.all(12.0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Prefix for AI messages
+                      if (!widget.isUser)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8.0),
+                          child: Text(
+                            '> ',
+                            style: const TextStyle(
+                              color: AppColors.terminalGreen,
+                              fontSize: 12,
+                              fontFamily: 'JetBrainsMono',
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      Text(
+                        widget.message,
+                        softWrap: true,
+                        style: TextStyle(
+                          color: widget.isUser ? AppColors.inceptionBlue : AppColors.terminalGreen,
+                          fontSize: 13,
+                          fontFamily: 'JetBrainsMono',
+                          height: 1.5,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Opacity(
+                        opacity: 0.5,
                         child: Text(
-                          '> ',
+                          _formatTime(widget.timestamp),
                           style: const TextStyle(
-                            color: AppColors.terminalGreen,
-                            fontSize: 12,
+                            color: AppColors.textMuted,
+                            fontSize: 11,
                             fontFamily: 'JetBrainsMono',
-                            fontWeight: FontWeight.bold,
                           ),
                         ),
                       ),
-                    Text(
-                      widget.message,
-                      style: TextStyle(
-                        color: widget.isUser ? AppColors.inceptionBlue : AppColors.terminalGreen,
-                        fontSize: 13,
-                        fontFamily: 'JetBrainsMono',
-                        height: 1.5,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Opacity(
-                      opacity: 0.5,
-                      child: Text(
-                        _formatTime(widget.timestamp),
-                        style: const TextStyle(
-                          color: AppColors.textMuted,
-                          fontSize: 11,
-                          fontFamily: 'JetBrainsMono',
-                        ),
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ],

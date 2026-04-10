@@ -16,6 +16,8 @@ class DailyTask {
   final bool aiGenerated;
   final int priority; // 1 (low) to 5 (critical)
   final String? linkedNodeName; // Which Neural Node this emphasizes
+  final double estimatedMinutes; // Time estimate in minutes
+  final DateTime? targetDate; // Which day this task is planned for (for multi-day planning)
 
   DailyTask({
     required this.id,
@@ -27,6 +29,8 @@ class DailyTask {
     this.aiGenerated = true,
     this.priority = 3,
     this.linkedNodeName,
+    this.estimatedMinutes = 30.0,
+    this.targetDate,
   });
 
   factory DailyTask.fromJson(Map<String, dynamic> json) =>
@@ -44,6 +48,8 @@ class DailyTask {
     bool? aiGenerated,
     int? priority,
     String? linkedNodeName,
+    double? estimatedMinutes,
+    DateTime? targetDate,
   }) {
     return DailyTask(
       id: id ?? this.id,
@@ -55,6 +61,8 @@ class DailyTask {
       aiGenerated: aiGenerated ?? this.aiGenerated,
       priority: priority ?? this.priority,
       linkedNodeName: linkedNodeName ?? this.linkedNodeName,
+      estimatedMinutes: estimatedMinutes ?? this.estimatedMinutes,
+      targetDate: targetDate ?? this.targetDate,
     );
   }
 }

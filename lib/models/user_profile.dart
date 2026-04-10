@@ -1,4 +1,5 @@
 import 'package:json_annotation/json_annotation.dart';
+import 'user_availability.dart';
 
 part 'user_profile.g.dart';
 
@@ -8,6 +9,7 @@ class UserProfile {
   final String? apiKey; // Will be stored encrypted in secure storage
   final String? blueprintSummary;
   final bool windowsAutoLaunch;
+  final UserAvailability availability;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -16,9 +18,10 @@ class UserProfile {
     this.apiKey,
     this.blueprintSummary,
     this.windowsAutoLaunch = false,
+    UserAvailability? availability,
     required this.createdAt,
     required this.updatedAt,
-  });
+  }) : availability = availability ?? UserAvailability();
 
   factory UserProfile.fromJson(Map<String, dynamic> json) =>
       _$UserProfileFromJson(json);
@@ -30,6 +33,7 @@ class UserProfile {
     String? apiKey,
     String? blueprintSummary,
     bool? windowsAutoLaunch,
+    UserAvailability? availability,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) {
@@ -38,6 +42,7 @@ class UserProfile {
       apiKey: apiKey ?? this.apiKey,
       blueprintSummary: blueprintSummary ?? this.blueprintSummary,
       windowsAutoLaunch: windowsAutoLaunch ?? this.windowsAutoLaunch,
+      availability: availability ?? this.availability,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );

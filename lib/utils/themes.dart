@@ -20,8 +20,6 @@ class AppTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
-      scaffoldBackgroundColor: AppColors.darkBg,
-      primaryColor: AppColors.inceptionBlue,
       colorScheme: ColorScheme.dark(
         primary: AppColors.terminalGreen,
         secondary: AppColors.inceptionBlue,
@@ -29,8 +27,6 @@ class AppTheme {
         onPrimary: AppColors.darkBg,
         onSecondary: AppColors.darkBg,
         onSurface: AppColors.textLight,
-        background: AppColors.darkBg,
-        onBackground: AppColors.textLight,
         error: AppColors.accentRed,
         onError: AppColors.darkBg,
       ),

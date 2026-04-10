@@ -1,15 +1,22 @@
+import 'dart:developer' as developer;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../models/neural_node.dart';
 import '../providers/sync_provider.dart';
 import '../providers/blueprint_provider.dart';
 import '../providers/neural_nodes_provider.dart';
 import '../providers/gemini_provider.dart';
+import '../providers/service_providers.dart';
 import '../providers/tasks_provider.dart';
+import '../utils/helpers.dart';
 import '../utils/themes.dart';
 import '../widgets/message_bubble.dart';
 import '../widgets/neural_link_background.dart';
-import '../widgets/typewriter_text.dart';
 import '../widgets/glitch_animation.dart';
+
+class SendMessageIntent extends Intent {}
+class ClearMessageIntent extends Intent {}
 
 class SyncScreen extends ConsumerStatefulWidget {
   const SyncScreen({super.key});
@@ -29,24 +36,34 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
   @override
   void initState() {
     super.initState();
-    _animationController = AnimationController(
-      duration: const Duration(milliseconds: 800),
-      vsync: this,
+    WidgetsBinding.instance.addPostFrameCallback((_) => _ensureSessionAndGreet());
+  }
+
+  Future<void> _ensureSessionAndGreet() async {
+    final currentSession = ref.read(currentSyncSessionProvider).maybeWhen(
+      data: (session) => session,
+      orElse: () => null,
     );
-    _animationController.forward();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _sendInitialGreeting());
+
+    if (currentSession == null) {
+      await ref.read(currentSyncSessionProvider.notifier).ensureSessionExists();
+    }
+
+    if (!mounted) return;
+    await _sendInitialGreeting();
   }
 
   @override
   void dispose() {
     _messageController.dispose();
     _scrollController.dispose();
-    _animationController.dispose();
     super.dispose();
   }
 
   Future<void> _sendMessage(String message) async {
     if (message.isEmpty || _isLoading) return;
+
+    playUiSound();
 
     setState(() {
       _isLoading = true;
@@ -56,25 +73,26 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
 
     try {
       final syncNotifier = ref.read(currentSyncSessionProvider.notifier);
-      final blueprintAsync = ref.watch(blueprintProvider);
-      final nodesAsync = ref.watch(neuralNodesProvider);
-
-      // Get current data
-      final blueprint = blueprintAsync.maybeWhen(
+      
+      // Get blueprint and nodes with fallback
+      String blueprint = '';
+      List<NeuralNode> nodes = [];
+      
+      final blueprintAsync = ref.read(blueprintProvider);
+      blueprint = blueprintAsync.maybeWhen(
         data: (goals) => goals.map((g) => '${g.name}: ${g.description}').join('\n'),
-        orElse: () => null,
-      );
-      final nodes = nodesAsync.maybeWhen(
-        data: (n) => n,
-        orElse: () => null,
+        orElse: () => 'No goals defined yet',
       );
 
-      if (blueprint == null || nodes == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Error: Missing context data')),
-        );
-        setState(() => _isLoading = false);
-        return;
+      final nodesAsync = ref.read(neuralNodesProvider);
+      nodes = nodesAsync.maybeWhen(
+        data: (n) => n,
+        orElse: () => [],
+      );
+
+      // Log if context isn't fully loaded yet (will retry next time)
+      if (blueprint.isEmpty || nodes.isEmpty) {
+        developer.log('Warning: Incomplete context on first message send - blueprint: ${blueprint.isNotEmpty}, nodes: ${nodes.isNotEmpty}', name: 'SyncScreen');
       }
 
       // Check if user is asking to regenerate goals/tasks
@@ -90,13 +108,19 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
         final tasksNotifier = ref.read(todayTasksProvider.notifier);
         await tasksNotifier.regenerateTodaysTasks(ref);
         
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Goals regenerated for today'),
-            backgroundColor: Color(0xFF00FF00),
-          ),
-        );
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Goals regenerated for today'),
+              backgroundColor: Color(0xFF00FF00),
+            ),
+          );
+        }
       }
+
+      // Add user message to session first
+      await syncNotifier.addMessage('user', message);
+      _messageController.clear();
 
       // Get Gemini response
       final currentSession = ref.read(currentSyncSessionProvider).maybeWhen(
@@ -153,12 +177,14 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
 
       _scrollToBottom();
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Error: $e'),
-          backgroundColor: const Color(0xFFFF0000),
-        ),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error: $e'),
+            backgroundColor: const Color(0xFFFF0000),
+          ),
+        );
+      }
     } finally {
       setState(() => _isLoading = false);
     }
@@ -200,14 +226,21 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
           'Systems online. No objectives defined. What do you want to accomplish?',
         );
       } else {
-        // Goals exist, ask about progress
+        final db = await ref.read(databaseProvider.future);
+        final hasDailyPlan = await db.hasAiGeneratedTasksForDate(DateTime.now());
         final now = DateTime.now();
-        final greeting = now.hour < 12
-            ? 'Systems initialized. Brief me on your progress and plan for today.'
-            : now.hour < 18
-                ? 'Checking in. What\'s been accomplished? What\'s next?'
-                : 'Evening debrief. Status report: completed tasks, tomorrow\'s focus?';
-        
+        final greeting = hasDailyPlan
+            ? (now.hour < 12
+                ? 'Daily plan detected. Share your top priorities and any updates for today.'
+                : now.hour < 18
+                    ? 'Your day plan is active. What has been completed and what remains?' 
+                    : 'Evening report active. Confirm today’s progress and prepare tomorrow’s focus.')
+            : (now.hour < 12
+                ? 'No daily plan exists yet. What should be the top priority for today?'
+                : now.hour < 18
+                    ? 'No tasks were assigned yet. What should I generate for the remainder of the day?' 
+                    : 'The day is wrapping up. Would you like me to plan tomorrow’s top tasks?');
+
         await ref.read(currentSyncSessionProvider.notifier).addMessage(
           'assistant',
           greeting,
@@ -255,8 +288,26 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
         ],
       ),
       body: NeuralLinkBackground(
-        child: syncAsync.when(
-          data: (session) {
+        child: Shortcuts(
+          shortcuts: <LogicalKeySet, Intent>{
+            LogicalKeySet(LogicalKeyboardKey.control, LogicalKeyboardKey.enter): SendMessageIntent(),
+            LogicalKeySet(LogicalKeyboardKey.escape): ClearMessageIntent(),
+          },
+          child: Actions(
+            actions: <Type, Action<Intent>>{
+              SendMessageIntent: CallbackAction(onInvoke: (_) {
+                _sendMessage(_messageController.text.trim());
+                return null;
+              }),
+              ClearMessageIntent: CallbackAction(onInvoke: (_) {
+                _messageController.clear();
+                return null;
+              }),
+            },
+            child: Focus(
+              autofocus: true,
+              child: syncAsync.when(
+                data: (session) {
             if (session == null) {
               return const Center(
                 child: CircularProgressIndicator(
@@ -307,7 +358,7 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
                                   crossAxisAlignment:
                                       CrossAxisAlignment.start,
                                   children: [
-                                    TypewriterText(
+                                    Text(
                                       _latestAiMessage!,
                                       style: const TextStyle(
                                         color: AppColors.textLight,
@@ -413,6 +464,9 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
           ),
         ),
       ),
+    ),
+  ),
+),
     );
   }
 

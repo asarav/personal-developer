@@ -4,6 +4,7 @@ import '../models/daily_task.dart';
 import '../providers/blueprint_provider.dart';
 import '../providers/tasks_provider.dart';
 import '../providers/service_providers.dart';
+import '../utils/helpers.dart';
 import '../utils/themes.dart';
 import '../widgets/neural_link_background.dart';
 
@@ -55,6 +56,8 @@ class _BlueprintSetupScreenState extends ConsumerState<BlueprintSetupScreen> {
         _isLoading = false;
       });
 
+      if (!mounted) return;
+      playUiSound();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: const Text('Goal added successfully'),
@@ -141,6 +144,7 @@ class _BlueprintSetupScreenState extends ConsumerState<BlueprintSetupScreen> {
 
       if (!mounted) return;
 
+      playUiSound();
       Navigator.of(context).pushReplacementNamed('/dashboard');
     } catch (e) {
       setState(() {

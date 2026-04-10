@@ -4,9 +4,9 @@ const String appVersion = '1.0.0';
 // Gemini AI Configuration
 const String geminiModel = 'gemini-2.5-flash';
 
-const Duration typewriterCharDuration = Duration(milliseconds: 50);
-const Duration glitchAnimationDuration = Duration(milliseconds: 300);
-const Duration nodeUpdateAnimationDuration = Duration(milliseconds: 600);
+const Duration typewriterCharDuration = Duration(milliseconds: 12);
+const Duration glitchAnimationDuration = Duration(milliseconds: 180);
+const Duration nodeUpdateAnimationDuration = Duration(milliseconds: 400);
 
 const int maxSyncHistoryToDisplay = 10;
 const int maxContextSyncSessions = 5;
